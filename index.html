@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT 전산장비 관리 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+      background: #f0f2f5;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+      color: #fff;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(30,64,175,.35);
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.3px; }
+    header p  { font-size: .78rem; opacity: .85; margin-top: 3px; }
+    .badge {
+      background: rgba(255,255,255,.18);
+      border: 1px solid rgba(255,255,255,.35);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: .78rem;
+    }
+
+    /* ── Layout ── */
+    .container { padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+
+    /* ── KPI Cards ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.07);
+      border-top: 4px solid var(--accent);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(0,0,0,.1); }
+    .kpi-label { font-size: .72rem; color: #64748b; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; }
+    .kpi-value { font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+    .kpi-sub   { font-size: .73rem; color: #94a3b8; }
+
+    /* ── Section title ── */
+    .section-title {
+      font-size: .95rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title::before {
+      content: '';
+      display: inline-block;
+      width: 4px; height: 18px;
+      background: #3b82f6;
+      border-radius: 4px;
+    }
+
+    /* ── Chart grid ── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .chart-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.07);
+    }
+    .chart-card.wide { grid-column: span 2; }
+    .chart-title {
+      font-size: .82rem;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 16px;
+      letter-spacing: .2px;
+    }
+    .chart-wrap { position: relative; height: 240px; }
+    .chart-wrap.tall { height: 300px; }
+
+    /* ── Stacked bar legend ── */
+    .legend-row {
+      display: flex;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: .73rem;
+      color: #64748b;
+      flex-wrap: wrap;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+
+    /* ── Team table ── */
+    .table-card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.07);
+      margin-bottom: 24px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    thead th {
+      background: #f8fafc;
+      color: #64748b;
+      font-weight: 700;
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+      letter-spacing: .3px;
+      font-size: .75rem;
+      text-transform: uppercase;
+    }
+    tbody tr { border-bottom: 1px solid #f1f5f9; transition: background .1s; }
+    tbody tr:hover { background: #f8fafc; }
+    tbody td { padding: 9px 14px; color: #334155; }
+    .rank { width: 32px; color: #94a3b8; font-weight: 700; }
+    .bar-bg {
+      background: #e2e8f0;
+      border-radius: 99px;
+      height: 7px;
+      overflow: hidden;
+      min-width: 100px;
+    }
+    .bar-fill { height: 100%; border-radius: 99px; background: #3b82f6; }
+
+    /* ── Contract timeline ── */
+    .timeline-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .month-block {
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+    .month-label { font-size: .72rem; color: #64748b; font-weight: 600; margin-bottom: 6px; }
+    .month-count { font-size: 1.4rem; font-weight: 800; color: #1e40af; }
+    .month-count.high { color: #dc2626; }
+    .month-count.med  { color: #d97706; }
+    .month-bar {
+      height: 4px;
+      border-radius: 99px;
+      margin-top: 6px;
+      background: #3b82f6;
+    }
+
+    /* ── Two-column layout ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: .73rem;
+      color: #94a3b8;
+    }
+
+    @media (max-width: 768px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .charts-grid { grid-template-columns: 1fr; }
+      .chart-card.wide { grid-column: span 1; }
+      .two-col { grid-template-columns: 1fr; }
+      .timeline-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🖥️ IT 전산장비 관리 대시보드</h1>
+    <p>기준일: 2025년 3월 10일 &nbsp;|&nbsp; assets.csv · rental_contracts.csv · employees.csv 기반</p>
+  </div>
+  <div class="badge">총 자산 599개</div>
+</header>
+
+<div class="container">
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent:#3b82f6">
+      <div class="kpi-label">총 자산</div>
+      <div class="kpi-value">599</div>
+      <div class="kpi-sub">렌탈 449 · 회사자산 150</div>
+    </div>
+    <div class="kpi-card" style="--accent:#10b981">
+      <div class="kpi-label">사용 중</div>
+      <div class="kpi-value">312</div>
+      <div class="kpi-sub">전체의 52.1%</div>
+    </div>
+    <div class="kpi-card" style="--accent:#f59e0b">
+      <div class="kpi-label">운휴 중</div>
+      <div class="kpi-value">34</div>
+      <div class="kpi-sub">전체의 5.7%</div>
+    </div>
+    <div class="kpi-card" style="--accent:#ef4444">
+      <div class="kpi-label">불용 처리</div>
+      <div class="kpi-value">253</div>
+      <div class="kpi-sub">전체의 42.2%</div>
+    </div>
+    <div class="kpi-card" style="--accent:#8b5cf6">
+      <div class="kpi-label">렌탈 계약</div>
+      <div class="kpi-value">299</div>
+      <div class="kpi-sub">AJ · 롯데 · 페이시</div>
+    </div>
+    <div class="kpi-card" style="--accent:#06b6d4">
+      <div class="kpi-label">월 렌탈료</div>
+      <div class="kpi-value" style="font-size:1.4rem">826만원</div>
+      <div class="kpi-sub">8,286,250원</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Status + Category + Ownership -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">📊 자산 상태 현황</div>
+      <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📦 카테고리별 자산 수</div>
+      <div class="chart-wrap"><canvas id="categoryChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🏷️ 소유 형태</div>
+      <div class="chart-wrap"><canvas id="ownershipChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Category × Status (wide) + Location -->
+  <div class="charts-grid">
+    <div class="chart-card wide">
+      <div class="chart-title">📋 카테고리별 상태 분포</div>
+      <div class="chart-wrap tall"><canvas id="stackedChart"></canvas></div>
+      <div class="legend-row">
+        <span><span class="legend-dot" style="background:#10b981"></span>사용중</span>
+        <span><span class="legend-dot" style="background:#f59e0b"></span>운휴중</span>
+        <span><span class="legend-dot" style="background:#ef4444"></span>불용</span>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📍 위치별 현황</div>
+      <div class="chart-wrap tall"><canvas id="locationChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 3: Manufacturer + Purpose -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">🏭 제조사별 자산 수</div>
+      <div class="chart-wrap tall"><canvas id="mfrChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🎯 용도별 자산 분포</div>
+      <div class="chart-wrap tall"><canvas id="purposeChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Rental Section -->
+  <div class="section-title">렌탈 계약 현황</div>
+  <div class="two-col">
+    <div class="chart-card">
+      <div class="chart-title">🏢 벤더별 계약 건수 및 월 렌탈료</div>
+      <div class="chart-wrap"><canvas id="vendorChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📅 렌탈 카테고리별 계약 수</div>
+      <div class="chart-wrap"><canvas id="rentCatChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- 2026 Expiry Timeline -->
+  <div class="table-card">
+    <div class="chart-title">⚠️ 2026년 렌탈 계약 만료 예정 (166건) — 월별 현황</div>
+    <div class="timeline-grid">
+      <div class="month-block">
+        <div class="month-label">2월</div>
+        <div class="month-count">3</div>
+        <div class="month-bar" style="width:7%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">3월</div>
+        <div class="month-count">6</div>
+        <div class="month-bar" style="width:15%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">4월</div>
+        <div class="month-count">8</div>
+        <div class="month-bar" style="width:20%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">5월</div>
+        <div class="month-count high">41</div>
+        <div class="month-bar" style="width:100%; background:#dc2626"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">6월</div>
+        <div class="month-count med">20</div>
+        <div class="month-bar" style="width:49%; background:#d97706"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">7월</div>
+        <div class="month-count">14</div>
+        <div class="month-bar" style="width:34%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">8월</div>
+        <div class="month-count">17</div>
+        <div class="month-bar" style="width:41%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">9월</div>
+        <div class="month-count">16</div>
+        <div class="month-bar" style="width:39%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">10월</div>
+        <div class="month-count">10</div>
+        <div class="month-bar" style="width:24%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">11월</div>
+        <div class="month-count">15</div>
+        <div class="month-bar" style="width:37%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">12월</div>
+        <div class="month-count">16</div>
+        <div class="month-bar" style="width:39%"></div>
+      </div>
+      <div class="month-block">
+        <div class="month-label">미정</div>
+        <div class="month-count" style="color:#94a3b8">55</div>
+        <div class="month-bar" style="width:100%; background:#94a3b8"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Team Table -->
+  <div class="table-card">
+    <div class="section-title" style="margin-bottom:14px">팀별 사용 중 자산 Top 10</div>
+    <table>
+      <thead>
+        <tr>
+          <th class="rank">#</th>
+          <th>팀명</th>
+          <th>자산 수</th>
+          <th style="width:200px">비율</th>
+        </tr>
+      </thead>
+      <tbody id="teamTableBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>데이터 소스: IT전산장비_DB (assets.csv · rental_contracts.csv · employees.csv · asset_history.csv) &nbsp;|&nbsp; 기준일 2025.03.10</footer>
+
+<script>
+/* ── Chart.js 전역 설정 ── */
+Chart.defaults.font.family = "'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+Chart.defaults.font.size   = 12;
+Chart.defaults.color       = '#64748b';
+
+const PALETTE = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#f97316','#ec4899','#84cc16'];
+
+/* ── 1. 자산 상태 Doughnut ── */
+new Chart(document.getElementById('statusChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['사용중', '운휴중', '불용'],
+    datasets: [{
+      data: [312, 34, 253],
+      backgroundColor: ['#10b981','#f59e0b','#ef4444'],
+      borderWidth: 3,
+      borderColor: '#fff',
+      hoverOffset: 8
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true, pointStyleWidth: 8 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}개 (${((ctx.raw/599)*100).toFixed(1)}%)` } }
+    }
+  }
+});
+
+/* ── 2. 카테고리별 Bar ── */
+new Chart(document.getElementById('categoryChart'), {
+  type: 'bar',
+  data: {
+    labels: ['노트북', '모니터', '테스트폰', '태블릿PC', '데스크탑', '기타통신장비'],
+    datasets: [{
+      label: '자산 수',
+      data: [253, 230, 67, 23, 20, 6],
+      backgroundColor: PALETTE,
+      borderRadius: 6,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: { grid: { color: '#f1f5f9' }, beginAtZero: true }
+    }
+  }
+});
+
+/* ── 3. 소유형태 Doughnut ── */
+new Chart(document.getElementById('ownershipChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['렌탈', '회사자산'],
+    datasets: [{
+      data: [449, 150],
+      backgroundColor: ['#3b82f6','#10b981'],
+      borderWidth: 3,
+      borderColor: '#fff',
+      hoverOffset: 8
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}개 (${((ctx.raw/599)*100).toFixed(1)}%)` } }
+    }
+  }
+});
+
+/* ── 4. 카테고리 × 상태 Stacked Bar ── */
+new Chart(document.getElementById('stackedChart'), {
+  type: 'bar',
+  data: {
+    labels: ['노트북', '모니터', '테스트폰', '태블릿PC', '데스크탑', '기타통신장비'],
+    datasets: [
+      { label: '사용중', data: [108, 123, 56, 7, 16, 2],  backgroundColor: '#10b981', borderRadius: 4, borderSkipped: false },
+      { label: '운휴중', data: [10, 12, 9, 0, 2, 1],       backgroundColor: '#f59e0b', borderRadius: 0 },
+      { label: '불용',   data: [135, 95, 2, 16, 2, 3],     backgroundColor: '#ef4444', borderRadius: 0 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { stacked: true, grid: { display: false } },
+      y: { stacked: true, grid: { color: '#f1f5f9' }, beginAtZero: true }
+    }
+  }
+});
+
+/* ── 5. 위치별 Bar ── */
+new Chart(document.getElementById('locationChart'), {
+  type: 'bar',
+  data: {
+    labels: ['HQ', '안산', '김해', 'SSG'],
+    datasets: [{
+      label: '자산 수',
+      data: [492, 72, 34, 1],
+      backgroundColor: ['#3b82f6','#6366f1','#8b5cf6','#a78bfa'],
+      borderRadius: 8,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#f1f5f9' }, beginAtZero: true },
+      y: { grid: { display: false } }
+    }
+  }
+});
+
+/* ── 6. 제조사별 Horizontal Bar ── */
+new Chart(document.getElementById('mfrChart'), {
+  type: 'bar',
+  data: {
+    labels: ['LG', 'Apple', 'Samsung', 'Lenovo', '아이웍스 조립PC', 'Dell', '와이드모바일', 'BenQ'],
+    datasets: [{
+      label: '자산 수',
+      data: [249, 150, 136, 23, 9, 10, 6, 5],
+      backgroundColor: '#3b82f6',
+      borderRadius: 5,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#f1f5f9' }, beginAtZero: true },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+/* ── 7. 용도별 Doughnut ── */
+new Chart(document.getElementById('purposeChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['업무', '테스트', '개발', '서버', '공용', '회의', '방송용'],
+    datasets: [{
+      data: [526, 39, 20, 5, 6, 2, 1],
+      backgroundColor: PALETTE,
+      borderWidth: 3,
+      borderColor: '#fff',
+      hoverOffset: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '60%',
+    plugins: {
+      legend: { position: 'right', labels: { padding: 14, usePointStyle: true, font: { size: 11 } } }
+    }
+  }
+});
+
+/* ── 8. 벤더별 계약 수 + 월 렌탈료 Grouped Bar ── */
+new Chart(document.getElementById('vendorChart'), {
+  type: 'bar',
+  data: {
+    labels: ['AJ', '페이시', '롯데'],
+    datasets: [
+      {
+        label: '계약 건수',
+        data: [233, 43, 23],
+        backgroundColor: '#3b82f6',
+        borderRadius: 6,
+        yAxisID: 'y'
+      },
+      {
+        label: '월 렌탈료 (만원)',
+        data: [577.2, 193.9, 57.5],
+        backgroundColor: '#10b981',
+        borderRadius: 6,
+        yAxisID: 'y2'
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+    scales: {
+      x: { grid: { display: false } },
+      y:  { grid: { color: '#f1f5f9' }, position: 'left',  title: { display: true, text: '계약 건수' } },
+      y2: { grid: { display: false }, position: 'right', title: { display: true, text: '만원' } }
+    }
+  }
+});
+
+/* ── 9. 렌탈 카테고리 Bar ── */
+new Chart(document.getElementById('rentCatChart'), {
+  type: 'bar',
+  data: {
+    labels: ['노트북', 'LCD모니터', '모니터', '태블릿PC', '데스크탑'],
+    datasets: [{
+      label: '계약 건수',
+      data: [129, 111, 53, 2, 4],
+      backgroundColor: ['#6366f1','#8b5cf6','#a78bfa','#c4b5fd','#ddd6fe'],
+      borderRadius: 6,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: '#f1f5f9' }, beginAtZero: true }
+    }
+  }
+});
+
+/* ── 팀 테이블 ── */
+const teamData = [
+  { rank:1, team:'SentBiz QA', count:34 },
+  { rank:2, team:'Corridor Development', count:22 },
+  { rank:3, team:'CX Group 2', count:11 },
+  { rank:4, team:'iOS App', count:11 },
+  { rank:5, team:'Operation Strategy', count:8 },
+  { rank:6, team:'Information Security', count:8 },
+  { rank:7, team:'AML', count:8 },
+  { rank:8, team:'Treasury', count:8 },
+  { rank:9, team:'HR', count:7 },
+  { rank:10, team:'KR FX', count:7 },
+];
+const max = 34;
+const tbody = document.getElementById('teamTableBody');
+teamData.forEach(d => {
+  const pct = ((d.count / max) * 100).toFixed(0);
+  tbody.innerHTML += `
+    <tr>
+      <td class="rank">${d.rank}</td>
+      <td>${d.team}</td>
+      <td><strong>${d.count}</strong>개</td>
+      <td>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </td>
+    </tr>`;
+});
+</script>
+</body>
+</html>
